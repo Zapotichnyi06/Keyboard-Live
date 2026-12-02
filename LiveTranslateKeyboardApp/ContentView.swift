@@ -2,30 +2,27 @@ import SwiftUI
 import UIKit
 
 struct ContentView: View {
-    @State private var interfaceLanguage = AppSettings.interfaceLanguage
-    @State private var keyboardLanguage = AppSettings.keyboardLanguage
-    @State private var targetLanguage = AppSettings.targetLanguage
-    @State private var selectedProvider = AppSettings.provider
-    @State private var apiKey = ""
-    @State private var hasSavedKey = false
-    @State private var message: String?
-    @State private var isError = false
+    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var model = SettingsViewModel()
 
     private var copy: AppCopy {
-        AppCopy(language: interfaceLanguage)
+        AppCopy(language: model.interfaceLanguage)
     }
 
     private var targetLanguages: [SupportedLanguage] {
-        SupportedLanguage.allCases.filter { $0 != keyboardLanguage }
+        SupportedLanguage.allCases.filter { $0 != model.keyboardLanguage }
     }
 
     var body: some View {
         NavigationStack {
             ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 18) {
                     heroCard
+                    featureHighlights
                     settingsCard
                     keyCard
+                    behaviorCard
+                    translationTestCard
                     setupCard
                     limitationsCard
                 }
@@ -37,66 +34,140 @@ struct ContentView: View {
             .navigationTitle("Keyboard - Live")
             .navigationBarTitleDisplayMode(.inline)
         }
-        .tint(.blue)
-        .onAppear(perform: refreshScreen)
-        .onChange(of: interfaceLanguage) { _, language in
-            AppSettings.interfaceLanguage = language
-            message = nil
-        }
-        .onChange(of: keyboardLanguage) { _, language in
-            if targetLanguage == language {
-                targetLanguage = AppSettings.fallbackTarget(for: language)
-            }
-            AppSettings.saveLanguages(keyboard: language, target: targetLanguage)
-        }
-        .onChange(of: targetLanguage) { _, language in
-            AppSettings.saveLanguages(keyboard: keyboardLanguage, target: language)
-        }
-        .onChange(of: selectedProvider) { _, provider in
-            AppSettings.provider = provider
-            apiKey = ""
-            message = nil
-            refreshKeyStatus()
+        .tint(.primary)
+        .onAppear(perform: model.refresh)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { model.refresh() }
+            else { model.cancelTest() }
         }
     }
 
     private var heroCard: some View {
-        ZStack(alignment: .topTrailing) {
-            LinearGradient(
-                colors: [Color(red: 0.08, green: 0.34, blue: 0.93), Color(red: 0.26, green: 0.53, blue: 1.0)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+        ZStack(alignment: .bottomTrailing) {
+            Color.black
 
-            Image(systemName: "character.book.closed.fill")
-                .font(.system(size: 74))
-                .foregroundStyle(.white.opacity(0.09))
-                .offset(x: 14, y: -4)
+            Image(systemName: "keyboard.fill")
+                .font(.system(size: 118))
+                .foregroundStyle(.white.opacity(0.08))
+                .offset(x: 24, y: 22)
 
-            VStack(alignment: .leading, spacing: 14) {
-                Text("\(keyboardLanguage.shortName)  →  \(targetLanguage.shortName)")
-                    .font(.caption.weight(.bold))
-                    .tracking(0.8)
-                    .foregroundStyle(.white.opacity(0.95))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(.white.opacity(0.17), in: Capsule())
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 10) {
+                    languagePill
+                    Spacer(minLength: 8)
+                    heroStatusPill
+                }
 
-                Text(copy.text(.heroTitle))
-                    .font(.system(.title2, design: .rounded, weight: .bold))
-                    .foregroundStyle(.white)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(copy.text(.heroTitle))
+                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                        .foregroundStyle(.white)
+                        .fixedSize(horizontal: false, vertical: true)
 
-                Text(copy.text(.heroSubtitle))
-                    .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.84))
-                    .fixedSize(horizontal: false, vertical: true)
+                    Text(copy.text(.heroSubtitle))
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.86))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                heroPreview
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(20)
         }
-        .frame(minHeight: 188)
+        .frame(minHeight: 318)
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .shadow(color: .blue.opacity(0.18), radius: 16, y: 10)
+        .shadow(color: Color.black.opacity(0.22), radius: 18, y: 12)
+    }
+
+    private var languagePill: some View {
+        Text("\(model.keyboardLanguage.shortName)  ->  \(model.targetLanguage.shortName)")
+            .font(.caption.weight(.bold))
+            .tracking(0.8)
+            .foregroundStyle(.white.opacity(0.95))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(.white.opacity(0.17), in: Capsule())
+    }
+
+    private var heroStatusPill: some View {
+        Label(
+            model.hasSavedKey ? copy.text(.ready) : copy.text(.notConfigured),
+            systemImage: model.hasSavedKey ? "checkmark.circle.fill" : "circle.dotted"
+        )
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(.white.opacity(0.94))
+        .lineLimit(1)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(.white.opacity(0.15), in: Capsule())
+    }
+
+    private var heroPreview: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: "sparkles")
+                    .foregroundStyle(.white)
+
+                Text(heroPreviewTitle)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white.opacity(0.9))
+
+                Spacer(minLength: 8)
+            }
+
+            HStack(alignment: .bottom, spacing: 10) {
+                chatBubble(text: model.keyboardLanguage.nativeName, style: .source)
+                Image(systemName: "arrow.right")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.white.opacity(0.72))
+                    .padding(.bottom, 12)
+                chatBubble(text: model.targetLanguage.nativeName, style: .target)
+            }
+        }
+        .padding(14)
+        .background(.white.opacity(0.13), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(.white.opacity(0.18), lineWidth: 1)
+        }
+    }
+
+    private var featureHighlights: some View {
+        LazyVGrid(
+            columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
+            spacing: 10
+        ) {
+            ForEach(highlightItems) { item in
+                VStack(alignment: .leading, spacing: 10) {
+                    Image(systemName: item.icon)
+                        .font(.headline)
+                        .foregroundStyle(item.color)
+                        .frame(width: 34, height: 34)
+                        .background(item.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(item.title)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        Text(item.subtitle)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, minHeight: 118, alignment: .topLeading)
+                .background(Color(uiColor: .secondarySystemGroupedBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .stroke(Color(uiColor: .separator).opacity(0.12), lineWidth: 1)
+                }
+            }
+        }
     }
 
     private var settingsCard: some View {
@@ -109,7 +180,7 @@ struct ContentView: View {
                 )
 
                 selectionRow(title: copy.text(.interfaceLanguage)) {
-                    Picker(copy.text(.interfaceLanguage), selection: $interfaceLanguage) {
+                    Picker(copy.text(.interfaceLanguage), selection: $model.interfaceLanguage) {
                         ForEach(SupportedLanguage.allCases) { language in
                             Text(language.nativeName).tag(language)
                         }
@@ -119,7 +190,7 @@ struct ContentView: View {
                 Divider()
 
                 selectionRow(title: copy.text(.keyboardLanguage)) {
-                    Picker(copy.text(.keyboardLanguage), selection: $keyboardLanguage) {
+                    Picker(copy.text(.keyboardLanguage), selection: $model.keyboardLanguage) {
                         ForEach(SupportedLanguage.allCases) { language in
                             Text(language.nativeName).tag(language)
                         }
@@ -129,7 +200,7 @@ struct ContentView: View {
                 Divider()
 
                 selectionRow(title: copy.text(.translateTo)) {
-                    Picker(copy.text(.translateTo), selection: $targetLanguage) {
+                    Picker(copy.text(.translateTo), selection: $model.targetLanguage) {
                         ForEach(targetLanguages) { language in
                             Text(language.nativeName).tag(language)
                         }
@@ -139,11 +210,68 @@ struct ContentView: View {
                 Divider()
 
                 selectionRow(title: copy.text(.provider)) {
-                    Picker(copy.text(.provider), selection: $selectedProvider) {
+                    Picker(copy.text(.provider), selection: $model.selectedProvider) {
                         ForEach(AIProvider.allCases) { provider in
                             Text(provider.displayName).tag(provider)
                         }
                     }
+                }
+            }
+        }
+    }
+
+    private var behaviorCard: some View {
+        AppCard {
+            VStack(alignment: .leading, spacing: 14) {
+                selectionRow(title: copy.feature(.style)) {
+                    Picker(copy.feature(.style), selection: $model.style) {
+                        ForEach(TranslationStyle.allCases, id: \.self) { style in
+                            Text(copy.text(style.titleKey)).tag(style)
+                        }
+                    }
+                }
+                Divider()
+                TextField(copy.feature(.model), text: $model.modelID)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .accessibilityLabel(copy.feature(.model))
+                Text(copy.feature(.modelNote)).font(.footnote).foregroundStyle(.secondary)
+                Divider()
+                Toggle(copy.feature(.preview), isOn: $model.preview)
+                Toggle(copy.feature(.doubleSpace), isOn: $model.doubleSpace)
+                Toggle(copy.feature(.autoCapitalization), isOn: $model.autoCapitalization)
+                Text(copy.feature(.privacy)).font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var translationTestCard: some View {
+        AppCard {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(copy.feature(.tryTranslation)).font(.headline)
+                TextField(copy.feature(.testText), text: $model.sampleText, axis: .vertical)
+                    .lineLimit(3...6)
+                    .padding(12)
+                    .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 12))
+                Text(copy.feature(.testNote)).font(.footnote).foregroundStyle(.secondary)
+                HStack {
+                    Button(action: model.testTranslation) {
+                        Label(copy.feature(.translate), systemImage: "character.book.closed")
+                    }
+                    .disabled(model.isTesting || model.sampleText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    if model.isTesting {
+                        ProgressView()
+                        Button(copy.feature(.cancel), action: model.cancelTest)
+                    }
+                }
+                if let error = model.testError {
+                    Label(error, systemImage: "exclamationmark.circle.fill")
+                        .font(.footnote)
+                        .accessibilityAddTraits(.updatesFrequently)
+                }
+                if let translation = model.sampleTranslation {
+                    Text(translation).textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
@@ -154,33 +282,33 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 16) {
                 cardTitle(
                     icon: "key.fill",
-                    title: "\(selectedProvider.displayName) API key",
+                    title: "\(model.selectedProvider.displayName) API key",
                     subtitle: copy.text(.keySubtitle)
                 )
 
                 statusBadge
 
                 SecureField(
-                    hasSavedKey
+                    model.hasSavedKey
                         ? copy.text(.replaceKey)
-                        : "\(copy.text(.enterKey)) (\(selectedProvider.keyPlaceholder))",
-                    text: $apiKey
+                        : "\(copy.text(.enterKey)) (\(model.selectedProvider.keyPlaceholder))",
+                    text: $model.apiKey
                 )
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .font(.subheadline)
                 .padding(.horizontal, 14)
                 .frame(height: 48)
-                .background(Color(uiColor: .secondarySystemGroupedBackground))
+                .background(Color(uiColor: .systemBackground))
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .stroke(Color(uiColor: .separator).opacity(0.35), lineWidth: 1)
                 }
 
-                Button(action: saveKey) {
+                Button(action: model.saveKey) {
                     Label(
-                        hasSavedKey ? copy.text(.updateKey) : copy.text(.saveKey),
+                        model.hasSavedKey ? copy.text(.updateKey) : copy.text(.saveKey),
                         systemImage: "lock.shield.fill"
                     )
                     .font(.headline)
@@ -189,20 +317,21 @@ struct ContentView: View {
                 }
                 .buttonStyle(PrimaryButtonStyle())
 
-                if hasSavedKey {
-                    Button(copy.text(.deleteKey), role: .destructive, action: deleteKey)
+                if model.hasSavedKey {
+                    Button(copy.text(.deleteKey), role: .destructive, action: model.deleteKey)
+                        .foregroundStyle(.primary)
                         .font(.subheadline.weight(.medium))
                         .frame(maxWidth: .infinity)
                 }
 
-                if let message {
-                    Label(message, systemImage: isError ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
+                if let message = model.message {
+                    Label(message, systemImage: model.isError ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
                         .font(.footnote.weight(.medium))
-                        .foregroundStyle(isError ? .red : .green)
+                        .foregroundStyle(.primary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(12)
                         .background(
-                            (isError ? Color.red : Color.green).opacity(0.09),
+                            Color.primary.opacity(0.09),
                             in: RoundedRectangle(cornerRadius: 12, style: .continuous)
                         )
                 }
@@ -239,7 +368,7 @@ struct ContentView: View {
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 16)
                     .frame(height: 50)
-                    .background(Color(uiColor: .secondarySystemGroupedBackground))
+                    .background(Color(uiColor: .systemBackground))
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
                 .buttonStyle(.plain)
@@ -256,7 +385,7 @@ struct ContentView: View {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "info.circle.fill")
                     .font(.title3)
-                    .foregroundStyle(.blue)
+                    .foregroundStyle(.primary)
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text(copy.text(.usefulToKnow))
@@ -273,26 +402,83 @@ struct ContentView: View {
 
     private var statusBadge: some View {
         Label(
-            hasSavedKey ? copy.text(.ready) : copy.text(.notConfigured),
-            systemImage: hasSavedKey ? "checkmark.circle.fill" : "circle.dotted"
+            model.hasSavedKey ? copy.text(.ready) : copy.text(.notConfigured),
+            systemImage: model.hasSavedKey ? "checkmark.circle.fill" : "circle.dotted"
         )
         .font(.caption.weight(.semibold))
-        .foregroundStyle(hasSavedKey ? .green : .secondary)
+        .foregroundStyle(.primary)
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .background(
-            (hasSavedKey ? Color.green : Color.secondary).opacity(0.1),
+            (model.hasSavedKey ? Color.primary : Color.secondary).opacity(0.1),
             in: Capsule()
         )
+    }
+
+    private var heroPreviewTitle: String {
+        switch model.interfaceLanguage {
+        case .english: return "Built for real chats"
+        case .french: return "Pensé pour les vrais messages"
+        case .russian: return "Для живой переписки"
+        case .ukrainian: return "Для живого листування"
+        }
+    }
+
+    private var highlightItems: [FeatureHighlight] {
+        switch model.interfaceLanguage {
+        case .english:
+            return [
+                FeatureHighlight(id: "chat", icon: "message.fill", title: "Works in chats", subtitle: "In apps that allow custom keyboards.", color: .primary),
+                FeatureHighlight(id: "languages", icon: "globe", title: "4 languages", subtitle: "English, French, Russian, Ukrainian.", color: .primary),
+                FeatureHighlight(id: "secure", icon: "lock.shield.fill", title: "Private key", subtitle: "Stored locally in Keychain.", color: .primary),
+                FeatureHighlight(id: "quick", icon: "bolt.fill", title: "Fast setup", subtitle: "Choose languages and provider once.", color: .primary)
+            ]
+        case .french:
+            return [
+                FeatureHighlight(id: "chat", icon: "message.fill", title: "Dans les messages", subtitle: "Dans les apps acceptant ce clavier.", color: .primary),
+                FeatureHighlight(id: "languages", icon: "globe", title: "4 langues", subtitle: "Anglais, français, russe, ukrainien.", color: .primary),
+                FeatureHighlight(id: "secure", icon: "lock.shield.fill", title: "Clé privée", subtitle: "Stockée localement dans Keychain.", color: .primary),
+                FeatureHighlight(id: "quick", icon: "bolt.fill", title: "Configuration rapide", subtitle: "Langues et fournisseur une seule fois.", color: .primary)
+            ]
+        case .russian:
+            return [
+                FeatureHighlight(id: "chat", icon: "message.fill", title: "Работает в чатах", subtitle: "В приложениях с поддержкой сторонних клавиатур.", color: .primary),
+                FeatureHighlight(id: "languages", icon: "globe", title: "4 языка", subtitle: "Английский, французский, русский, украинский.", color: .primary),
+                FeatureHighlight(id: "secure", icon: "lock.shield.fill", title: "Ключ защищен", subtitle: "Хранится локально в Keychain.", color: .primary),
+                FeatureHighlight(id: "quick", icon: "bolt.fill", title: "Быстрая настройка", subtitle: "Языки и провайдер выбираются один раз.", color: .primary)
+            ]
+        case .ukrainian:
+            return [
+                FeatureHighlight(id: "chat", icon: "message.fill", title: "Працює в чатах", subtitle: "У застосунках із підтримкою сторонніх клавіатур.", color: .primary),
+                FeatureHighlight(id: "languages", icon: "globe", title: "4 мови", subtitle: "Англійська, французька, російська, українська.", color: .primary),
+                FeatureHighlight(id: "secure", icon: "lock.shield.fill", title: "Ключ захищено", subtitle: "Зберігається локально в Keychain.", color: .primary),
+                FeatureHighlight(id: "quick", icon: "bolt.fill", title: "Швидке налаштування", subtitle: "Мови та провайдер один раз.", color: .primary)
+            ]
+        }
+    }
+
+    private func chatBubble(text: String, style: PreviewBubbleStyle) -> some View {
+        Text(text)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(style == .target ? Color.black : .white.opacity(0.95))
+            .lineLimit(2)
+            .minimumScaleFactor(0.82)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                style == .target ? .white.opacity(0.92) : .white.opacity(0.16),
+                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+            )
     }
 
     private func cardTitle(icon: String, title: String, subtitle: String) -> some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
                 .font(.headline)
-                .foregroundStyle(.blue)
+                .foregroundStyle(.primary)
                 .frame(width: 38, height: 38)
-                .background(Color.blue.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(Color.primary.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -319,9 +505,9 @@ struct ContentView: View {
         HStack(alignment: .center, spacing: 12) {
             Text(number)
                 .font(.caption.weight(.bold))
-                .foregroundStyle(.blue)
+                .foregroundStyle(.primary)
                 .frame(width: 24, height: 24)
-                .background(Color.blue.opacity(0.1), in: Circle())
+                .background(Color.primary.opacity(0.1), in: Circle())
 
             Text(text)
                 .font(.subheadline)
@@ -334,61 +520,19 @@ struct ContentView: View {
         UIApplication.shared.open(url)
     }
 
-    private func refreshScreen() {
-        interfaceLanguage = AppSettings.interfaceLanguage
-        keyboardLanguage = AppSettings.keyboardLanguage
-        targetLanguage = AppSettings.targetLanguage
-        selectedProvider = AppSettings.provider
+}
 
-        do {
-            try SharedKeychain.migrateLegacyCredentials()
-        } catch {
-            show(copy.storageMessage(for: error), error: true)
-        }
-        refreshKeyStatus()
-    }
+private struct FeatureHighlight: Identifiable {
+    let id: String
+    let icon: String
+    let title: String
+    let subtitle: String
+    let color: Color
+}
 
-    private func refreshKeyStatus() {
-        do {
-            hasSavedKey = try SharedKeychain.readAPIKey(for: selectedProvider) != nil
-        } catch {
-            hasSavedKey = false
-            show(copy.storageMessage(for: error), error: true)
-        }
-    }
-
-    private func saveKey() {
-        let value = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !value.isEmpty else {
-            show(copy.text(.keyEmpty), error: true)
-            return
-        }
-
-        do {
-            try SharedKeychain.saveAPIKey(value, for: selectedProvider)
-            apiKey = ""
-            hasSavedKey = true
-            show(copy.text(.keySaved), error: false)
-        } catch {
-            show(copy.storageMessage(for: error), error: true)
-        }
-    }
-
-    private func deleteKey() {
-        do {
-            try SharedKeychain.deleteAPIKey(for: selectedProvider)
-            apiKey = ""
-            hasSavedKey = false
-            show(copy.text(.keyDeleted), error: false)
-        } catch {
-            show(copy.storageMessage(for: error), error: true)
-        }
-    }
-
-    private func show(_ text: String, error: Bool) {
-        message = text
-        isError = error
-    }
+private enum PreviewBubbleStyle {
+    case source
+    case target
 }
 
 private struct AppCard<Content: View>: View {
@@ -410,20 +554,10 @@ private struct AppCard<Content: View>: View {
 private struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(.white)
-            .background(
-                LinearGradient(
-                    colors: [.blue, Color(red: 0.23, green: 0.50, blue: 1.0)],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                ),
-                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-            )
-            .opacity(configuration.isPressed ? 0.88 : 1)
+            .foregroundStyle(Color(uiColor: .systemBackground))
+            .background(Color.primary, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .opacity(configuration.isPressed ? 0.8 : 1)
             .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
-}
-
-#Preview {
-    ContentView()
 }

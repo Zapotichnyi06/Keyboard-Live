@@ -1,0 +1,17 @@
+name: Feature request
+description: Suggest an improvement to typing or translation.
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+      description: Describe the situation and what is difficult today. Avoid private messages and credentials.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Suggested behavior
+      description: Explain how you would expect the improvement to work.
+    validations:
+      required: true

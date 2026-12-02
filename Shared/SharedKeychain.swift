@@ -17,16 +17,7 @@ enum SharedKeychainError: LocalizedError {
 
 enum SharedKeychain {
     static func saveAPIKey(_ apiKey: String, for provider: AIProvider) throws {
-        try deleteAPIKey(for: provider)
-
-        var query = try providerQuery(provider)
-        query[kSecValueData] = Data(apiKey.utf8)
-        query[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-
-        let status = SecItemAdd(query as CFDictionary, nil)
-        guard status == errSecSuccess else {
-            throw SharedKeychainError.status(status)
-        }
+        try KeychainWrite.save(Data(apiKey.utf8), query: providerQuery(provider))
     }
 
     static func readAPIKey(for provider: AIProvider) throws -> String? {

@@ -29,3 +29,11 @@ fastlane/test_output/
 .env
 .env.*
 *.local
+
+# Local scratch files and signed distribution artifacts
+/tmp/
+*.ipa
+*.xcarchive/
+*.mobileprovision
+*.p12
+*.p8

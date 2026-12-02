@@ -1,69 +1,14 @@
 import UIKit
 
-private final class AlternateKeyButton: UIButton {
-    var inputCharacter: String?
-    var alternateCharacter: String?
-
-    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        bounds.insetBy(dx: -3, dy: -4).contains(point)
-    }
-}
-
-private extension SupportedLanguage {
-    var letterRows: [[String]] {
-        switch self {
-        case .english:
-            return [
-                Array("qwertyuiop").map(String.init),
-                Array("asdfghjkl").map(String.init),
-                Array("zxcvbnm").map(String.init) + [",", "."]
-            ]
-        case .french:
-            return [
-                Array("azertyuiop").map(String.init),
-                Array("qsdfghjklm").map(String.init),
-                Array("wxcvbn").map(String.init) + [",", "?", "!"]
-            ]
-        case .russian:
-            return [
-                Array("йцукенгшщзх").map(String.init),
-                Array("фывапролджэ").map(String.init),
-                Array("ячсмитьбю").map(String.init)
-            ]
-        case .ukrainian:
-            return [
-                Array("йцукенгшщзхї").map(String.init),
-                Array("фівапролджє").map(String.init),
-                Array("ячсмитьбю").map(String.init)
-            ]
-        }
-    }
-
-    func alternate(for character: String) -> String? {
-        switch (self, character.lowercased()) {
-        case (.russian, "е"): return "ё"
-        case (.russian, "ь"): return "ъ"
-        case (.ukrainian, "г"): return "ґ"
-        case (.french, "a"): return "à"
-        case (.french, "c"): return "ç"
-        case (.french, "e"): return "é"
-        case (.french, "i"): return "î"
-        case (.french, "o"): return "ô"
-        case (.french, "u"): return "ù"
-        default: return nil
-        }
-    }
-}
-
 @MainActor
 final class KeyboardViewController: UIInputViewController {
-    private enum KeyboardPage {
+    enum KeyboardPage {
         case letters
         case numbers
         case symbols
     }
 
-    private enum ShiftState {
+    enum ShiftState {
         case lowercase
         case uppercase
         case capsLocked
@@ -73,24 +18,40 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    private let keyboardStack = UIStackView()
-    private let toastLabel = UILabel()
-    private let translateButton = UIButton(type: .system)
-    private let translationSpinner = UIActivityIndicatorView(style: .medium)
-    private let keySpacing: CGFloat = 6
-    private let functionalKeyWidth: CGFloat = 32
+    let keyboardStack = UIStackView()
+    let toastLabel = UILabel()
+    let translateButton = UIButton(type: .system)
+    let languageButton = UIButton(type: .system)
+    let translationSpinner = UIActivityIndicatorView(style: .medium)
+    let keySpacing: CGFloat = 6
+    let functionalKeyWidth: CGFloat = 32
 
-    private var activeLayout = AppSettings.keyboardLanguage
-    private var targetLanguage = AppSettings.targetLanguage
-    private var selectedProvider = AppSettings.provider
-    private var copy = AppCopy(language: AppSettings.interfaceLanguage)
-    private var activePage: KeyboardPage = .letters
-    private var shiftState: ShiftState = .uppercase
-    private var previousShiftTapTime: TimeInterval = 0
-    private weak var shiftButton: UIButton?
-    private var translationTask: Task<Void, Never>?
-    private var deleteRepeatTask: Task<Void, Never>?
-    private var toastTask: Task<Void, Never>?
+    var activeLayout = AppSettings.keyboardLanguage
+    var targetLanguage = AppSettings.targetLanguage
+    var translationStyle = AppSettings.translationStyle
+    var selectedProvider = AppSettings.provider
+    var copy = AppCopy(language: AppSettings.interfaceLanguage)
+    var activePage: KeyboardPage = .letters
+    var shiftState: ShiftState = .uppercase
+    var previousShiftTapTime: TimeInterval = 0
+    weak var shiftButton: UIButton?
+    let translator = TranslationCoordinator()
+    let credentials: CredentialStore = KeychainCredentialStore()
+    let previewView = TranslationPreviewView()
+    let cancelButton = UIButton(type: .system)
+    let undoButton = UIButton(type: .system)
+    var heightConstraint: NSLayoutConstraint!
+    var keyboardTopConstraint: NSLayoutConstraint!
+    var preferences = AppSettings.snapshot
+    var requestSnapshot: DocumentSnapshot?
+    var previewTranslation: String?
+    var undo: TranslationUndo?
+    var lastSpaceTime: TimeInterval?
+    var lastSpaceSnapshot: DocumentSnapshot?
+    var isApplyingText = false
+    var manualShift = false
+    var deleteRepeatTask: Task<Void, Never>?
+    var toastTask: Task<Void, Never>?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -102,470 +63,162 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         reloadPreferencesIfNeeded()
+        synchronizeCapitalization()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        cancelTranslation()
+        stopDeleting()
+        toastTask?.cancel()
+        toastLabel.alpha = 0
+        undo = nil
+        updateActions()
+    }
+
+    override func textDidChange(_ textInput: UITextInput?) {
+        super.textDidChange(textInput)
+        documentDidChange()
+    }
+
+    override func selectionDidChange(_ textInput: UITextInput?) {
+        super.selectionDidChange(textInput)
+        documentDidChange()
     }
 
     deinit {
-        translationTask?.cancel()
         deleteRepeatTask?.cancel()
         toastTask?.cancel()
     }
 
-    private func configureInterface() {
-        view.backgroundColor = keyboardBackgroundColor
-
-        keyboardStack.axis = .vertical
-        keyboardStack.spacing = 9
-        keyboardStack.isLayoutMarginsRelativeArrangement = true
-        keyboardStack.layoutMargins = UIEdgeInsets(top: 10, left: 6, bottom: 10, right: 6)
-        keyboardStack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(keyboardStack)
-
-        NSLayoutConstraint.activate([
-            keyboardStack.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            keyboardStack.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            keyboardStack.topAnchor.constraint(equalTo: view.topAnchor),
-            keyboardStack.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-        ])
-
-        let heightConstraint = view.heightAnchor.constraint(equalToConstant: 227)
-        heightConstraint.priority = .init(999)
-        heightConstraint.isActive = true
-
-        configureTranslationButton()
-        configureToast()
+    func makeLanguageMenus() -> [UIMenuElement] {
+        let sourceActions = SupportedLanguage.allCases.map { language in
+            UIAction(title: language.nativeName, state: language == activeLayout ? .on : .off) { [weak self] _ in
+                guard let self else { return }
+                self.reloadPreferencesIfNeeded()
+                AppSettings.saveLanguages(keyboard: language, target: self.targetLanguage)
+                self.reloadPreferencesIfNeeded()
+            }
+        }
+        let targetActions = SupportedLanguage.allCases.filter { $0 != activeLayout }.map { language in
+            UIAction(title: language.nativeName, state: language == targetLanguage ? .on : .off) { [weak self] _ in
+                guard let self else { return }
+                self.reloadPreferencesIfNeeded()
+                AppSettings.saveLanguages(keyboard: self.activeLayout, target: language)
+                self.reloadPreferencesIfNeeded()
+            }
+        }
+        let styleActions = TranslationStyle.allCases.map { style in
+            UIAction(title: copy.text(style.titleKey), state: style == translationStyle ? .on : .off) { [weak self] _ in
+                guard let self else { return }
+                AppSettings.translationStyle = style
+                self.reloadPreferencesIfNeeded()
+            }
+        }
+        return [
+            UIMenu(title: copy.text(.keyboardLanguage), children: sourceActions),
+            UIMenu(title: copy.text(.translateTo), children: targetActions),
+            UIMenu(title: copy.text(.communicationStyle), children: styleActions)
+        ]
     }
 
-    private func configureTranslationButton() {
-        applyKeyStyle(
-            to: translateButton,
-            image: UIImage(systemName: "character.book.closed"),
-            role: .translation
-        )
-        updateTranslationButtonAccessibility()
-        translateButton.addTarget(self, action: #selector(translateCurrentText), for: .touchUpInside)
-        translateButton.widthAnchor.constraint(equalToConstant: 42).isActive = true
-
-        translationSpinner.color = .white
-        translationSpinner.hidesWhenStopped = true
-        translationSpinner.translatesAutoresizingMaskIntoConstraints = false
-        translateButton.addSubview(translationSpinner)
-        NSLayoutConstraint.activate([
-            translationSpinner.centerXAnchor.constraint(equalTo: translateButton.centerXAnchor),
-            translationSpinner.centerYAnchor.constraint(equalTo: translateButton.centerYAnchor)
-        ])
+    func updateLanguageButton() {
+        var configuration = languageButton.configuration
+        configuration?.title = "\(activeLayout.shortName) → \(targetLanguage.shortName)"
+        configuration?.titleTextAttributesTransformer = .init { attributes in
+            var updated = attributes
+            updated.font = .systemFont(ofSize: 12, weight: .medium)
+            return updated
+        }
+        languageButton.configuration = configuration
+        languageButton.accessibilityLabel =
+            "\(copy.text(.keyboardLanguage)): \(activeLayout.nativeName). \(copy.text(.translateTo)): \(targetLanguage.nativeName). \(copy.text(.communicationStyle)): \(copy.text(translationStyle.titleKey))"
     }
 
-    private func loadPreferences() {
+    func loadPreferences() {
+        preferences = AppSettings.snapshot
         activeLayout = AppSettings.keyboardLanguage
         targetLanguage = AppSettings.targetLanguage
+        translationStyle = AppSettings.translationStyle
         selectedProvider = AppSettings.provider
         copy = AppCopy(language: AppSettings.interfaceLanguage)
     }
 
-    private func reloadPreferencesIfNeeded() {
-        let previousLayout = activeLayout
-        let previousTarget = targetLanguage
-        let previousProvider = selectedProvider
-        let previousLanguage = copy.language
+    func reloadPreferencesIfNeeded() {
+        guard preferences != AppSettings.snapshot else { return }
+        stopDeleting()
+        cancelTranslation()
         loadPreferences()
-
-        guard previousLayout != activeLayout ||
-                previousTarget != targetLanguage ||
-                previousProvider != selectedProvider ||
-                previousLanguage != copy.language else {
-            return
-        }
-
         updateTranslationButtonAccessibility()
+        updateLanguageButton()
         activePage = .letters
-        shiftState = .uppercase
+        manualShift = false
+        synchronizeCapitalization()
         rebuildKeyboard()
     }
 
-    private func updateTranslationButtonAccessibility() {
+    func updateTranslationButtonAccessibility() {
         translateButton.accessibilityLabel =
             "\(copy.text(.translateAccessibility)) \(activeLayout.shortName) \(targetLanguage.shortName)"
     }
 
-    private func configureToast() {
-        toastLabel.font = .systemFont(ofSize: 13, weight: .medium)
-        toastLabel.textColor = .white
-        toastLabel.textAlignment = .center
-        toastLabel.numberOfLines = 1
-        toastLabel.layer.cornerRadius = 14
-        toastLabel.layer.masksToBounds = true
-        toastLabel.alpha = 0
-        toastLabel.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(toastLabel)
-
-        NSLayoutConstraint.activate([
-            toastLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            toastLabel.topAnchor.constraint(equalTo: view.topAnchor, constant: 7),
-            toastLabel.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 22),
-            toastLabel.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -22),
-            toastLabel.heightAnchor.constraint(equalToConstant: 29)
-        ])
-    }
-
-    private func rebuildKeyboard() {
-        keyboardStack.arrangedSubviews.forEach {
-            keyboardStack.removeArrangedSubview($0)
-            $0.removeFromSuperview()
-        }
-
-        switch activePage {
-        case .letters:
-            addLetterRows()
-        case .numbers:
-            addNumberRows()
-        case .symbols:
-            addSymbolRows()
-        }
-
-        keyboardStack.addArrangedSubview(makeBottomRow())
-        view.bringSubviewToFront(toastLabel)
-    }
-
-    private func addLetterRows() {
-        let rows = activeLayout.letterRows
-        let topRow = makeCharacterRow(rows[0], inset: 0)
-        let middleRow = makeLetterRow(rows[1])
-        let bottomRow = makeLetterActionRow(
-            leadingButton: makeShiftButton(),
-            characters: rows[2],
-            trailingButton: makeDeleteButton()
-        )
-
-        keyboardStack.addArrangedSubview(topRow)
-        keyboardStack.addArrangedSubview(middleRow.container)
-        keyboardStack.addArrangedSubview(bottomRow.container)
-
-        guard let referenceButton = topRow.arrangedSubviews.first else { return }
-        (middleRow.buttons + bottomRow.buttons).forEach {
-            let constraint = $0.widthAnchor.constraint(equalTo: referenceButton.widthAnchor)
-            constraint.priority = .defaultHigh
-            constraint.isActive = true
-        }
-    }
-
-    private func addNumberRows() {
-        keyboardStack.addArrangedSubview(makeCharacterRow(Array("1234567890").map(String.init), inset: 0))
-        keyboardStack.addArrangedSubview(makeCharacterRow(["-", "/", ":", ";", "(", ")", "$", "&", "@", "\""], inset: 0))
-        keyboardStack.addArrangedSubview(makeSideActionRow(
-            leadingButton: makeModeButton(title: "#+=", action: #selector(showSymbols)),
-            characters: [".", ",", "?", "!", "'"],
-            trailingButton: makeDeleteButton()
-        ))
-    }
-
-    private func addSymbolRows() {
-        keyboardStack.addArrangedSubview(makeCharacterRow(["[", "]", "{", "}", "#", "%", "^", "*", "+", "="], inset: 0))
-        keyboardStack.addArrangedSubview(makeCharacterRow(["_", "\\", "|", "~", "<", ">", "€", "£", "¥", "•"], inset: 0))
-        keyboardStack.addArrangedSubview(makeSideActionRow(
-            leadingButton: makeModeButton(title: "123", action: #selector(showNumbers)),
-            characters: [".", ",", "?", "!", "'"],
-            trailingButton: makeDeleteButton()
-        ))
-    }
-
-    private func makeCharacterRow(_ characters: [String], inset: CGFloat) -> UIStackView {
-        let row = makeHorizontalStack()
-        row.distribution = .fillEqually
-        row.isLayoutMarginsRelativeArrangement = true
-        row.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: inset, bottom: 0, trailing: inset)
-
-        characters.forEach { row.addArrangedSubview(makeCharacterButton($0)) }
-        return row
-    }
-
-    private func makeLetterRow(_ characters: [String]) -> (container: UIView, buttons: [AlternateKeyButton]) {
-        let container = UIView()
-        let letters = makeHorizontalStack()
-        letters.translatesAutoresizingMaskIntoConstraints = false
-        let buttons = characters.map(makeCharacterButton)
-        buttons.forEach(letters.addArrangedSubview)
-        container.addSubview(letters)
-
-        NSLayoutConstraint.activate([
-            letters.centerXAnchor.constraint(equalTo: container.centerXAnchor),
-            letters.topAnchor.constraint(equalTo: container.topAnchor),
-            letters.bottomAnchor.constraint(equalTo: container.bottomAnchor)
-        ])
-        return (container, buttons)
-    }
-
-    private func makeLetterActionRow(
-        leadingButton: UIButton,
-        characters: [String],
-        trailingButton: UIButton
-    ) -> (container: UIView, buttons: [AlternateKeyButton]) {
-        let container = UIView()
-        let letters = makeHorizontalStack()
-        letters.translatesAutoresizingMaskIntoConstraints = false
-        let buttons = characters.map(makeCharacterButton)
-        buttons.forEach(letters.addArrangedSubview)
-
-        [leadingButton, letters, trailingButton].forEach {
-            $0.translatesAutoresizingMaskIntoConstraints = false
-            container.addSubview($0)
-        }
-
-        NSLayoutConstraint.activate([
-            leadingButton.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            leadingButton.centerYAnchor.constraint(equalTo: letters.centerYAnchor),
-            leadingButton.widthAnchor.constraint(equalToConstant: functionalKeyWidth),
-            trailingButton.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            trailingButton.centerYAnchor.constraint(equalTo: letters.centerYAnchor),
-            trailingButton.widthAnchor.constraint(equalToConstant: functionalKeyWidth),
-            letters.centerXAnchor.constraint(equalTo: container.centerXAnchor),
-            letters.topAnchor.constraint(equalTo: container.topAnchor),
-            letters.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            letters.leadingAnchor.constraint(greaterThanOrEqualTo: leadingButton.trailingAnchor, constant: 2),
-            letters.trailingAnchor.constraint(lessThanOrEqualTo: trailingButton.leadingAnchor, constant: -2)
-        ])
-        return (container, buttons)
-    }
-
-    private func makeSideActionRow(
-        leadingButton: UIButton,
-        characters: [String],
-        trailingButton: UIButton
-    ) -> UIStackView {
-        let row = makeHorizontalStack()
-        let charactersRow = makeHorizontalStack()
-        charactersRow.distribution = .fillEqually
-        characters.forEach { charactersRow.addArrangedSubview(makeCharacterButton($0)) }
-
-        leadingButton.widthAnchor.constraint(equalToConstant: 46).isActive = true
-        trailingButton.widthAnchor.constraint(equalToConstant: 46).isActive = true
-
-        row.addArrangedSubview(leadingButton)
-        row.addArrangedSubview(charactersRow)
-        row.addArrangedSubview(trailingButton)
-        return row
-    }
-
-    private func makeBottomRow() -> UIStackView {
-        let row = makeHorizontalStack()
-
-        let pageTitle = activePage == .letters ? "123" : "ABC"
-        let pageButton = makeModeButton(title: pageTitle, action: #selector(toggleLettersAndNumbers))
-        pageButton.widthAnchor.constraint(equalToConstant: 49).isActive = true
-        row.addArrangedSubview(pageButton)
-
-        translateButton.removeFromSuperview()
-        row.addArrangedSubview(translateButton)
-
-        let spaceButton = UIButton(type: .system)
-        applyKeyStyle(to: spaceButton, title: copy.text(.spaceKey), role: .character)
-        spaceButton.addTarget(self, action: #selector(insertSpace), for: .touchUpInside)
-        row.addArrangedSubview(spaceButton)
-
-        let returnButton = makeFunctionalButton(title: copy.text(.returnKey), highlighted: true)
-        returnButton.addTarget(self, action: #selector(insertReturn), for: .touchUpInside)
-        returnButton.widthAnchor.constraint(equalToConstant: 67).isActive = true
-        row.addArrangedSubview(returnButton)
-
-        return row
-    }
-
-    private func makeHorizontalStack() -> UIStackView {
-        let stack = UIStackView()
-        stack.axis = .horizontal
-        stack.spacing = keySpacing
-        stack.distribution = .fill
-        return stack
-    }
-
-    private func makeCharacterButton(_ character: String) -> AlternateKeyButton {
-        let button = AlternateKeyButton(type: .system)
-        let displayedCharacter = displayCharacter(character)
-        button.inputCharacter = displayedCharacter
-        applyKeyStyle(to: button, title: displayedCharacter, role: .character)
-        button.addTarget(self, action: #selector(insertCharacter(_:)), for: .touchUpInside)
-
-        if activePage == .letters, let alternate = activeLayout.alternate(for: character) {
-            button.alternateCharacter = shiftState.usesUppercase ? alternate.uppercased() : alternate
-            let longPress = UILongPressGestureRecognizer(target: self, action: #selector(insertAlternateCharacter(_:)))
-            longPress.minimumPressDuration = 0.42
-            button.addGestureRecognizer(longPress)
-        }
-
-        return button
-    }
-
-    private func makeShiftButton() -> UIButton {
-        let button = makeFunctionalButton(image: UIImage(systemName: shiftImageName))
-        button.accessibilityLabel = copy.text(.shiftAccessibility)
-        button.addTarget(self, action: #selector(toggleShift), for: .touchUpInside)
-        shiftButton = button
-        return button
-    }
-
-    private func makeDeleteButton() -> UIButton {
-        let button = makeFunctionalButton(image: UIImage(systemName: "delete.left"))
-        button.accessibilityLabel = copy.text(.deleteAccessibility)
-        button.addTarget(self, action: #selector(startDeleting), for: .touchDown)
-        button.addTarget(self, action: #selector(stopDeleting), for: [.touchUpInside, .touchUpOutside, .touchCancel])
-        return button
-    }
-
-    private func makeModeButton(title: String, action: Selector) -> UIButton {
-        let button = makeFunctionalButton(title: title)
-        button.addTarget(self, action: action, for: .touchUpInside)
-        return button
-    }
-
-    private func makeFunctionalButton(
-        title: String? = nil,
-        image: UIImage? = nil,
-        highlighted: Bool = false
-    ) -> UIButton {
-        let button = UIButton(type: .system)
-        applyKeyStyle(
-            to: button,
-            title: title,
-            image: image,
-            role: highlighted ? .returnKey : .functional
-        )
-        return button
-    }
-
-    private enum KeyRole {
-        case character
-        case functional
-        case returnKey
-        case translation
-    }
-
-    private func applyKeyStyle(
-        to button: UIButton,
-        title: String? = nil,
-        image: UIImage? = nil,
-        role: KeyRole
-    ) {
-        var configuration = UIButton.Configuration.filled()
-        configuration.title = title
-        configuration.image = image
-        configuration.baseForegroundColor = .white
-        let normalColor = backgroundColor(for: role)
-        let pressedColor = highlightedBackgroundColor(for: role)
-        configuration.baseBackgroundColor = normalColor
-        configuration.cornerStyle = .fixed
-        configuration.background.cornerRadius = 11
-        configuration.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 1, bottom: 0, trailing: 1)
-        configuration.titleTextAttributesTransformer = .init { attributes in
-            var updated = attributes
-            updated.font = role == .character
-                ? .systemFont(ofSize: 23, weight: .regular)
-                : .systemFont(ofSize: 16, weight: .regular)
-            return updated
-        }
-        button.configuration = configuration
-        button.titleLabel?.adjustsFontSizeToFitWidth = true
-        button.titleLabel?.minimumScaleFactor = 0.78
-        button.configurationUpdateHandler = { updatedButton in
-            var updatedConfiguration = updatedButton.configuration
-            updatedConfiguration?.baseBackgroundColor = updatedButton.isHighlighted ? pressedColor : normalColor
-            updatedButton.configuration = updatedConfiguration
-        }
-        button.heightAnchor.constraint(equalToConstant: 45).isActive = true
-    }
-
-    private var keyboardBackgroundColor: UIColor {
-        UIColor(red: 0.07, green: 0.08, blue: 0.09, alpha: 1)
-    }
-
-    private func backgroundColor(for _: KeyRole) -> UIColor {
-        UIColor(red: 0.23, green: 0.24, blue: 0.25, alpha: 1)
-    }
-
-    private func highlightedBackgroundColor(for _: KeyRole) -> UIColor {
-        UIColor(red: 0.34, green: 0.35, blue: 0.36, alpha: 1)
-    }
-
-    private func displayCharacter(_ character: String) -> String {
-        guard activePage == .letters, shiftState.usesUppercase else {
-            return character
-        }
-        return character.uppercased()
-    }
-
-    private var shiftImageName: String {
-        switch shiftState {
-        case .lowercase: return "shift"
-        case .uppercase: return "shift.fill"
-        case .capsLocked: return "capslock.fill"
-        }
-    }
-
-    private func refreshLetterKeyCase() {
-        func refreshButtons(in view: UIView) {
-            if let button = view as? AlternateKeyButton,
-               let inputCharacter = button.inputCharacter {
-                let character = inputCharacter.lowercased()
-                let displayedCharacter = displayCharacter(character)
-                button.inputCharacter = displayedCharacter
-                var configuration = button.configuration
-                configuration?.title = displayedCharacter
-                button.configuration = configuration
-
-                if let alternate = activeLayout.alternate(for: character) {
-                    button.alternateCharacter = shiftState.usesUppercase ? alternate.uppercased() : alternate
-                }
-            }
-            view.subviews.forEach(refreshButtons)
-        }
-
-        refreshButtons(in: keyboardStack)
-        var configuration = shiftButton?.configuration
-        configuration?.image = UIImage(systemName: shiftImageName)
-        shiftButton?.configuration = configuration
-    }
-
-    @objc private func insertCharacter(_ sender: AlternateKeyButton) {
+    @objc func insertCharacter(_ sender: AlternateKeyButton) {
         guard let character = sender.inputCharacter else { return }
+        prepareForTyping()
         textDocumentProxy.insertText(character)
         resetTemporaryShift()
+        synchronizeCapitalization()
     }
 
-    @objc private func insertAlternateCharacter(_ gesture: UILongPressGestureRecognizer) {
-        guard gesture.state == .began,
-              let button = gesture.view as? AlternateKeyButton,
-              let alternate = button.alternateCharacter else { return }
-        textDocumentProxy.insertText(alternate)
-        resetTemporaryShift()
+    @objc func insertSpace() {
+        let now = CACurrentMediaTime()
+        let elapsed = lastSpaceTime.map { now - $0 }
+        prepareForTyping(resetSpace: false)
+        if KeyboardTyping.shouldInsertPeriod(before: textDocumentProxy.documentContextBeforeInput,
+                                             elapsed: elapsed, enabled: preferences.doubleSpacePeriod) {
+            textDocumentProxy.deleteBackward()
+            textDocumentProxy.insertText(". ")
+            lastSpaceTime = nil
+        } else {
+            textDocumentProxy.insertText(" ")
+            lastSpaceTime = now
+        }
+        lastSpaceSnapshot = currentDocument
+        synchronizeCapitalization()
     }
 
-    @objc private func insertSpace() {
-        textDocumentProxy.insertText(" ")
-    }
-
-    @objc private func insertReturn() {
+    @objc func insertReturn() {
+        prepareForTyping()
         textDocumentProxy.insertText("\n")
-        if activePage == .letters {
-            shiftState = .uppercase
-            rebuildKeyboard()
-        }
+        manualShift = false
+        synchronizeCapitalization()
     }
 
-    @objc private func startDeleting() {
+    @objc func startDeleting() {
+        prepareForTyping()
         textDocumentProxy.deleteBackward()
-        deleteRepeatTask?.cancel()
+        synchronizeCapitalization()
+        stopDeleting()
         deleteRepeatTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(430))
-            while !Task.isCancelled {
-                self?.textDocumentProxy.deleteBackward()
-                try? await Task.sleep(for: .milliseconds(75))
-            }
+            do {
+                try await Task.sleep(for: .milliseconds(430))
+                while !Task.isCancelled {
+                    guard let self else { return }
+                    self.textDocumentProxy.deleteBackward()
+                    self.synchronizeCapitalization()
+                    try await Task.sleep(for: .milliseconds(75))
+                }
+            } catch { /* Cancellation ends the repeat immediately. */ }
         }
     }
 
-    @objc private func stopDeleting() {
+    @objc func stopDeleting() {
         deleteRepeatTask?.cancel()
+        deleteRepeatTask = nil
     }
 
-    @objc private func toggleShift() {
+    @objc func toggleShift() {
+        manualShift = true
         let now = CACurrentMediaTime()
         if now - previousShiftTapTime < 0.35 {
             shiftState = .capsLocked
@@ -576,7 +229,7 @@ final class KeyboardViewController: UIInputViewController {
         rebuildKeyboard()
     }
 
-    @objc private func toggleLettersAndNumbers() {
+    @objc func toggleLettersAndNumbers() {
         activePage = activePage == .letters ? .numbers : .letters
         if activePage == .letters {
             shiftState = .lowercase
@@ -584,109 +237,183 @@ final class KeyboardViewController: UIInputViewController {
         rebuildKeyboard()
     }
 
-    @objc private func showNumbers() {
+    @objc func showNumbers() {
         activePage = .numbers
         rebuildKeyboard()
     }
 
-    @objc private func showSymbols() {
+    @objc func showSymbols() {
         activePage = .symbols
         rebuildKeyboard()
     }
 
-    private func resetTemporaryShift() {
+    func resetTemporaryShift() {
         guard activePage == .letters, shiftState == .uppercase else { return }
         shiftState = .lowercase
+        manualShift = false
         refreshLetterKeyCase()
     }
 
-    @objc private func translateCurrentText() {
+    var currentDocument: DocumentSnapshot {
+        ProxyDocument(proxy: textDocumentProxy).snapshot
+    }
+
+    func documentDidChange() {
+        guard !isApplyingText else { return }
         reloadPreferencesIfNeeded()
+        let current = currentDocument
+        if let snapshot = requestSnapshot, snapshot != current { cancelTranslation() }
+        if let undo, !undo.canRestore(in: current) { self.undo = nil }
+        if lastSpaceSnapshot != current { lastSpaceTime = nil; lastSpaceSnapshot = nil }
+        manualShift = false
+        synchronizeCapitalization()
+        updateActions()
+    }
 
-        guard hasFullAccess else {
-            showToast(copy.text(.fullAccessRequired), error: true)
-            return
-        }
+    func prepareForTyping(resetSpace: Bool = true) {
+        cancelTranslation()
+        undo = nil
+        if resetSpace { lastSpaceTime = nil; lastSpaceSnapshot = nil }
+        updateActions()
+    }
 
-        guard let source = textDocumentProxy.documentContextBeforeInput,
+    func synchronizeCapitalization() {
+        guard activePage == .letters, shiftState != .capsLocked, !manualShift else { return }
+        let enabled = preferences.autoCapitalization && (textDocumentProxy.autocapitalizationType ?? .sentences) != .none
+        shiftState = KeyboardTyping.shouldCapitalize(textDocumentProxy.documentContextBeforeInput, enabled: enabled)
+            ? .uppercase : .lowercase
+        refreshLetterKeyCase()
+    }
+
+    @objc func translateCurrentText() {
+        if translator.isTranslating { cancelTranslation(); return }
+        reloadPreferencesIfNeeded()
+        guard hasFullAccess else { showToast(copy.text(.fullAccessRequired), error: true); return }
+        let snapshot = currentDocument
+        guard let source = snapshot.source,
               !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            showToast(copy.text(.noText), error: true)
-            return
+            showToast(copy.text(.noText), error: true); return
         }
-
-        let apiKey: String
         do {
-            guard let storedKey = try SharedKeychain.readAPIKey(for: selectedProvider), !storedKey.isEmpty else {
-                showToast(copy.missingKeyMessage(for: selectedProvider), error: true)
-                return
+            guard let key = try credentials.read(for: selectedProvider), !key.isEmpty else {
+                showToast(copy.missingKeyMessage(for: selectedProvider), error: true); return
             }
-            apiKey = storedKey
-        } catch {
-            showToast(copy.storageMessage(for: error), error: true)
-            return
-        }
-
-        UIPasteboard.general.string = source
-        setTranslating(true)
-        translationTask?.cancel()
-        let provider = selectedProvider
-        let sourceLanguage = activeLayout
-        let destinationLanguage = targetLanguage
-        translationTask = Task { [weak self, provider, sourceLanguage, destinationLanguage] in
-            do {
-                let translation = try await TranslationService.translate(
-                    source,
-                    apiKey: apiKey,
-                    provider: provider,
-                    from: sourceLanguage,
-                    to: destinationLanguage
-                )
-                guard !Task.isCancelled else { return }
-                self?.replaceTextIfUnchanged(source, with: translation)
-            } catch {
-                guard !Task.isCancelled else { return }
-                self?.setTranslating(false)
-                if let translationError = error as? TranslationServiceError,
-                   let copy = self?.copy {
-                    self?.showToast(translationError.localizedDescription(using: copy), error: true)
-                } else {
-                    self?.showToast(error.localizedDescription, error: true)
+            let request = TranslationRequest(text: source, provider: selectedProvider,
+                                             model: preferences.model, source: activeLayout,
+                                             target: targetLanguage, style: translationStyle)
+            try request.validate()
+            cancelTranslation()
+            undo = nil
+            requestSnapshot = snapshot
+            setTranslating(true)
+            translator.start(request, apiKey: key) { [weak self] result in
+                guard let self else { return }
+                self.reloadPreferencesIfNeeded()
+                guard self.requestSnapshot == snapshot else { return }
+                self.setTranslating(false)
+                guard self.hasFullAccess, snapshot.canReplace(in: self.currentDocument) else {
+                    self.cancelTranslation()
+                    self.showToast(self.copy.text(.textChanged), error: true)
+                    return
+                }
+                switch result {
+                case .success(let output):
+                    if self.preferences.preview {
+                        self.previewTranslation = output
+                        self.previewView.show(original: source, translation: output, copy: self.copy)
+                        self.keyboardTopConstraint.constant = 180
+                        self.heightConstraint.constant = 446
+                    } else { self.applyTranslation(output, snapshot: snapshot) }
+                case .failure(let error):
+                    self.cancelTranslation()
+                    self.showToast((error as? TranslationServiceError)?.localizedDescription(using: self.copy)
+                                   ?? self.copy.text(.translationFailed), error: true)
                 }
             }
+            updateActions()
+        } catch {
+            showToast((error as? TranslationServiceError)?.localizedDescription(using: copy)
+                      ?? copy.storageMessage(for: error), error: true)
         }
     }
 
-    private func replaceTextIfUnchanged(_ source: String, with translation: String) {
-        guard textDocumentProxy.documentContextBeforeInput == source else {
-            setTranslating(false)
+    func applyPreview() {
+        reloadPreferencesIfNeeded()
+        guard let output = previewTranslation, let snapshot = requestSnapshot else { return }
+        applyTranslation(output, snapshot: snapshot)
+    }
+
+    func applyTranslation(_ output: String, snapshot: DocumentSnapshot) {
+        isApplyingText = true
+        defer { isApplyingText = false }
+        do {
+            undo = try DocumentEditor(document: ProxyDocument(proxy: textDocumentProxy)).apply(output, to: snapshot)
+        } catch {
+            cancelTranslation()
             showToast(copy.text(.textChanged), error: true)
             return
         }
+        cancelTranslation()
+        lastSpaceTime = nil
+        manualShift = false
+        synchronizeCapitalization()
+        updateActions()
+    }
 
-        for _ in source {
-            textDocumentProxy.deleteBackward()
+    @objc func restoreOriginal() {
+        guard let undo, undo.canRestore(in: currentDocument) else {
+            self.undo = nil
+            updateActions()
+            return
         }
-        textDocumentProxy.insertText(translation)
+        isApplyingText = true
+        defer { isApplyingText = false }
+        do {
+            try DocumentEditor(document: ProxyDocument(proxy: textDocumentProxy)).restore(undo)
+        } catch {
+            showToast(copy.text(.textChanged), error: true)
+        }
+        self.undo = nil
+        lastSpaceTime = nil
+        synchronizeCapitalization()
+        updateActions()
+    }
+
+    @objc func cancelTranslationTapped() { cancelTranslation() }
+
+    func cancelTranslation() {
+        translator.cancel()
+        requestSnapshot = nil
+        previewTranslation = nil
+        previewView.clear()
+        keyboardTopConstraint?.constant = 0
+        heightConstraint?.constant = 266
         setTranslating(false)
     }
 
-    private func setTranslating(_ translating: Bool) {
-        translateButton.isEnabled = !translating
+    func setTranslating(_ translating: Bool) {
+        translateButton.accessibilityLabel = translating ? copy.feature(.cancel) : copy.text(.translateAccessibility)
         var configuration = translateButton.configuration
         configuration?.image = translating ? nil : UIImage(systemName: "character.book.closed")
         translateButton.configuration = configuration
-
-        if translating {
-            translationSpinner.startAnimating()
-        } else {
-            translationSpinner.stopAnimating()
-        }
+        if translating { translationSpinner.startAnimating() }
+        else { translationSpinner.stopAnimating() }
+        cancelButton.isHidden = !translating
+        updateActions()
     }
 
-    private func showToast(_ text: String, error: Bool) {
+    func updateActions() {
+        cancelButton.setTitle(copy.feature(.cancel), for: .normal)
+        cancelButton.isHidden = !translator.isTranslating
+        undoButton.setTitle(copy.feature(.undo), for: .normal)
+        undoButton.isHidden = undo == nil
+        undoButton.accessibilityLabel = copy.feature(.undo)
+    }
+
+    func showToast(_ text: String, error: Bool) {
         toastTask?.cancel()
-        toastLabel.text = "  \(text)  "
-        toastLabel.backgroundColor = error ? .systemRed : .secondaryLabel
+        toastLabel.text = "  \(error ? "⚠︎ " : "")\(text)  "
+        toastLabel.backgroundColor = UIColor(white: 0.2, alpha: 1)
         UIView.animate(withDuration: 0.15) {
             self.toastLabel.alpha = 1
         }

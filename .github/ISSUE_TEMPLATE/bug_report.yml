@@ -1,0 +1,32 @@
+name: Bug report
+description: Report a reproducible problem with the app or keyboard.
+body:
+  - type: markdown
+    attributes:
+      value: Please do not include API keys, private messages, or personal account data. Use sample text for translation issues.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Explain the expected behavior and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open a text field…\n2. Switch to Keyboard Live…"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Device and software
+      placeholder: iPhone model, iOS version, Keyboard Live version or commit, host app
+    validations:
+      required: true
+  - type: textarea
+    id: configuration
+    attributes:
+      label: Relevant configuration
+      description: Languages, style, provider/model, preview setting and Full Access status. Never include your API key.

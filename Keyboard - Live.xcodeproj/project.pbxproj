@@ -20,6 +20,37 @@
 		B011 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F013 /* Security.framework */; };
 		B012 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F014 /* AppSettings.swift */; };
 		B013 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F014 /* AppSettings.swift */; };
+		BA100 /* AppCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = F100 /* AppCopy.swift */; };
+		BK100 /* AppCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = F100 /* AppCopy.swift */; };
+		BA101 /* ClaudeTranslationAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F101 /* ClaudeTranslationAdapter.swift */; };
+		BK101 /* ClaudeTranslationAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F101 /* ClaudeTranslationAdapter.swift */; };
+		BA102 /* CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F102 /* CredentialStore.swift */; };
+		BK102 /* CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F102 /* CredentialStore.swift */; };
+		BA103 /* DocumentEditing.swift in Sources */ = {isa = PBXBuildFile; fileRef = F103 /* DocumentEditing.swift */; };
+		BK103 /* DocumentEditing.swift in Sources */ = {isa = PBXBuildFile; fileRef = F103 /* DocumentEditing.swift */; };
+		BA104 /* FeatureCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = F104 /* FeatureCopy.swift */; };
+		BK104 /* FeatureCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = F104 /* FeatureCopy.swift */; };
+		BA105 /* GeminiTranslationAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F105 /* GeminiTranslationAdapter.swift */; };
+		BK105 /* GeminiTranslationAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F105 /* GeminiTranslationAdapter.swift */; };
+		BA106 /* GroqTranslationAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F106 /* GroqTranslationAdapter.swift */; };
+		BK106 /* GroqTranslationAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F106 /* GroqTranslationAdapter.swift */; };
+		BA107 /* KeyboardLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = F107 /* KeyboardLayout.swift */; };
+		BK107 /* KeyboardLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = F107 /* KeyboardLayout.swift */; };
+		BA108 /* OpenAITranslationAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F108 /* OpenAITranslationAdapter.swift */; };
+		BK108 /* OpenAITranslationAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = F108 /* OpenAITranslationAdapter.swift */; };
+		BA109 /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F109 /* SettingsStore.swift */; };
+		BK109 /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F109 /* SettingsStore.swift */; };
+		BA110 /* TranslationCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F110 /* TranslationCoordinator.swift */; };
+		BK110 /* TranslationCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F110 /* TranslationCoordinator.swift */; };
+		BA111 /* TranslationModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F111 /* TranslationModels.swift */; };
+		BK111 /* TranslationModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F111 /* TranslationModels.swift */; };
+		BA112 /* TranslationRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = F112 /* TranslationRequest.swift */; };
+		BK112 /* TranslationRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = F112 /* TranslationRequest.swift */; };
+		BA113 /* SettingsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F113 /* SettingsViewModel.swift */; };
+		BK114 /* KeyboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F114 /* KeyboardView.swift */; };
+		BK115 /* TranslationPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F115 /* TranslationPreviewView.swift */; };
+		BA099 /* TranslationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F010 /* TranslationService.swift */; };
+		BK199 /* ProxyDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = F199 /* ProxyDocument.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -61,6 +92,23 @@
 		F012 /* Keyboard - Live Keyboard.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "Keyboard - Live Keyboard.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 		F013 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
 		F014 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		F100 /* AppCopy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppCopy.swift; sourceTree = "<group>"; };
+		F101 /* ClaudeTranslationAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeTranslationAdapter.swift; sourceTree = "<group>"; };
+		F102 /* CredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CredentialStore.swift; sourceTree = "<group>"; };
+		F103 /* DocumentEditing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentEditing.swift; sourceTree = "<group>"; };
+		F104 /* FeatureCopy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureCopy.swift; sourceTree = "<group>"; };
+		F105 /* GeminiTranslationAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeminiTranslationAdapter.swift; sourceTree = "<group>"; };
+		F106 /* GroqTranslationAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroqTranslationAdapter.swift; sourceTree = "<group>"; };
+		F107 /* KeyboardLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardLayout.swift; sourceTree = "<group>"; };
+		F108 /* OpenAITranslationAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenAITranslationAdapter.swift; sourceTree = "<group>"; };
+		F109 /* SettingsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsStore.swift; sourceTree = "<group>"; };
+		F110 /* TranslationCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationCoordinator.swift; sourceTree = "<group>"; };
+		F111 /* TranslationModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationModels.swift; sourceTree = "<group>"; };
+		F112 /* TranslationRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationRequest.swift; sourceTree = "<group>"; };
+		F113 /* SettingsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsViewModel.swift; sourceTree = "<group>"; };
+		F114 /* KeyboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardView.swift; sourceTree = "<group>"; };
+		F115 /* TranslationPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationPreviewView.swift; sourceTree = "<group>"; };
+		F199 /* ProxyDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProxyDocument.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -97,6 +145,7 @@
 		G002 /* LiveTranslateKeyboardApp */ = {
 			isa = PBXGroup;
 			children = (
+				F113 /* SettingsViewModel.swift */,
 				F001 /* LiveTranslateKeyboardApp.swift */,
 				F002 /* ContentView.swift */,
 				F003 /* Info.plist */,
@@ -108,6 +157,9 @@
 		G003 /* KeyboardExtension */ = {
 			isa = PBXGroup;
 			children = (
+				F199 /* ProxyDocument.swift */,
+				F114 /* KeyboardView.swift */,
+				F115 /* TranslationPreviewView.swift */,
 				F005 /* KeyboardViewController.swift */,
 				F006 /* Info.plist */,
 				F007 /* KeyboardExtension.entitlements */,
@@ -118,6 +170,19 @@
 		G004 /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				F100 /* AppCopy.swift */,
+				F101 /* ClaudeTranslationAdapter.swift */,
+				F102 /* CredentialStore.swift */,
+				F103 /* DocumentEditing.swift */,
+				F104 /* FeatureCopy.swift */,
+				F105 /* GeminiTranslationAdapter.swift */,
+				F106 /* GroqTranslationAdapter.swift */,
+				F107 /* KeyboardLayout.swift */,
+				F108 /* OpenAITranslationAdapter.swift */,
+				F109 /* SettingsStore.swift */,
+				F110 /* TranslationCoordinator.swift */,
+				F111 /* TranslationModels.swift */,
+				F112 /* TranslationRequest.swift */,
 				F008 /* AppConfiguration.swift */,
 				F009 /* SharedKeychain.swift */,
 				F010 /* TranslationService.swift */,
@@ -241,6 +306,21 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				BA100 /* AppCopy.swift in Sources */,
+				BA101 /* ClaudeTranslationAdapter.swift in Sources */,
+				BA102 /* CredentialStore.swift in Sources */,
+				BA103 /* DocumentEditing.swift in Sources */,
+				BA104 /* FeatureCopy.swift in Sources */,
+				BA105 /* GeminiTranslationAdapter.swift in Sources */,
+				BA106 /* GroqTranslationAdapter.swift in Sources */,
+				BA107 /* KeyboardLayout.swift in Sources */,
+				BA108 /* OpenAITranslationAdapter.swift in Sources */,
+				BA109 /* SettingsStore.swift in Sources */,
+				BA110 /* TranslationCoordinator.swift in Sources */,
+				BA111 /* TranslationModels.swift in Sources */,
+				BA112 /* TranslationRequest.swift in Sources */,
+				BA113 /* SettingsViewModel.swift in Sources */,
+				BA099 /* TranslationService.swift in Sources */,
 				B001 /* LiveTranslateKeyboardApp.swift in Sources */,
 				B002 /* ContentView.swift in Sources */,
 				B003 /* AppConfiguration.swift in Sources */,
@@ -253,6 +333,22 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				BK199 /* ProxyDocument.swift in Sources */,
+				BK100 /* AppCopy.swift in Sources */,
+				BK101 /* ClaudeTranslationAdapter.swift in Sources */,
+				BK102 /* CredentialStore.swift in Sources */,
+				BK103 /* DocumentEditing.swift in Sources */,
+				BK104 /* FeatureCopy.swift in Sources */,
+				BK105 /* GeminiTranslationAdapter.swift in Sources */,
+				BK106 /* GroqTranslationAdapter.swift in Sources */,
+				BK107 /* KeyboardLayout.swift in Sources */,
+				BK108 /* OpenAITranslationAdapter.swift in Sources */,
+				BK109 /* SettingsStore.swift in Sources */,
+				BK110 /* TranslationCoordinator.swift in Sources */,
+				BK111 /* TranslationModels.swift in Sources */,
+				BK112 /* TranslationRequest.swift in Sources */,
+				BK114 /* KeyboardView.swift in Sources */,
+				BK115 /* TranslationPreviewView.swift in Sources */,
 				B005 /* KeyboardViewController.swift in Sources */,
 				B006 /* AppConfiguration.swift in Sources */,
 				B007 /* SharedKeychain.swift in Sources */,
