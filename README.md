@@ -84,6 +84,19 @@ A saved-key status confirms local storage; it does not verify provider access. T
 
 The app's Settings shortcut opens its system Settings page. Keyboard installation and Full Access still require the system steps above.
 
+## Troubleshooting
+
+| Symptom | Next step |
+| --- | --- |
+| Keyboard Live is missing from the globe menu | Add **Keyboard - Live** in iOS Settings using the steps above. For a development install, build and launch the companion app first. |
+| The system keyboard appears in a password or another protected field | iOS or the host app can restrict third-party keyboards in that field. Use the system keyboard there. |
+| Typing works, but keyboard translation cannot connect | Enable **Allow Full Access** for Keyboard - Live and confirm that the device has a network connection. |
+| An API key is saved, but translation fails | Confirm the selected provider and model. A saved key only confirms local storage; check the provider account's API access and usage limits. Try sample text in the app's **Translate** tab to see whether the same request fails there. |
+| Only part of a long paragraph is translated | The host app may expose limited context. Select the intended passage explicitly and review the preview. Requests are limited to 4,000 characters. |
+| **Restore original** is unavailable | Undo requires unchanged text and cursor context in the same keyboard session. After editing or moving the cursor, the previous undo record may no longer be eligible. |
+
+For a reproducible issue, note whether it occurs in the companion app, keyboard extension, or both. Include the host app, iOS version, selected languages, provider/model, and a short non-private sample. Never include an API key or a private conversation in an issue or screenshot.
+
 ## Providers
 
 | Provider | API integration | Configuration |
