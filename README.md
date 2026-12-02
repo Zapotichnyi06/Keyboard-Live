@@ -36,7 +36,7 @@ The companion app uses a monochrome interface with three focused areas:
 - **Four AI providers** — separate credentials and model configuration for Groq, OpenAI, Gemini, and Claude.
 - **Two communication styles** — natural casual chat or respectful formal wording.
 - **Four languages** — English QWERTY, French AZERTY, Russian, and Ukrainian, with localized app text.
-- **Familiar typing controls** — Shift/Caps Lock, automatic capitals, double-space period, and hold-to-delete.
+- **Familiar typing controls** — Shift/Caps Lock, automatic capitals that follow the host field’s capitalization mode, double-space period, and hold-to-delete.
 - **Accent menus** — long-press options including `é è ê ë`, `à â æ`, `ô œ`, `ё ъ`, and `ґ`.
 - **Stale-result protection** — cancel or reject work after relevant text, cursor, field, settings, or keyboard-session changes.
 

@@ -42,6 +42,27 @@ final class DocumentEditingTests: XCTestCase {
         XCTAssertFalse(KeyboardTyping.shouldInsertPeriod(before: "Hello ", elapsed: 0.1, enabled: false))
     }
 
+    func testHostWordCapitalizationAtWordBoundaries() {
+        XCTAssertTrue(KeyboardTyping.shouldCapitalize("", enabled: true, mode: .words))
+        XCTAssertTrue(KeyboardTyping.shouldCapitalize("New ", enabled: true, mode: .words))
+        XCTAssertFalse(KeyboardTyping.shouldCapitalize("New Y", enabled: true, mode: .words))
+        XCTAssertFalse(KeyboardTyping.shouldCapitalize(nil, enabled: true, mode: .words))
+    }
+
+    func testHostAllCharacterModeAndUserOptOut() {
+        XCTAssertTrue(KeyboardTyping.shouldCapitalize("ab", enabled: true, mode: .allCharacters))
+        XCTAssertTrue(KeyboardTyping.shouldCapitalize(nil, enabled: true, mode: .allCharacters))
+        XCTAssertFalse(KeyboardTyping.shouldCapitalize("", enabled: false, mode: .allCharacters))
+        XCTAssertFalse(KeyboardTyping.shouldCapitalize("", enabled: true, mode: .none))
+    }
+
+    func testSentenceModeRecognizesLineEndingsAndClosingQuotes() {
+        for before in ["Line\r", "Line\r\n", "Line\u{2028}", "Hello!\" ", "Bonjour! » "] {
+            XCTAssertTrue(KeyboardTyping.shouldCapitalize(before, enabled: true), before)
+        }
+        XCTAssertFalse(KeyboardTyping.shouldCapitalize("A \"word\" ", enabled: true))
+    }
+
     func testCapitalizationAndAccentChoices() {
         XCTAssertTrue(KeyboardTyping.shouldCapitalize("Hi! ", enabled: true))
         XCTAssertTrue(KeyboardTyping.shouldCapitalize("", enabled: true))

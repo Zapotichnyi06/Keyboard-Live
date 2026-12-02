@@ -66,12 +66,26 @@ struct DocumentEditor {
     }
 }
 
+enum KeyboardCapitalizationMode {
+    case none, words, sentences, allCharacters
+}
+
 enum KeyboardTyping {
-    static func shouldCapitalize(_ before: String?, enabled: Bool) -> Bool {
-        guard enabled, let before else { return false }
-        if before.isEmpty || before.hasSuffix("\n") { return true }
+    static func shouldCapitalize(_ before: String?, enabled: Bool,
+                                 mode: KeyboardCapitalizationMode = .sentences) -> Bool {
+        guard enabled, mode != .none else { return false }
+        if mode == .allCharacters { return true }
+        guard let before else { return false }
+        if before.isEmpty { return true }
+        if mode == .words { return before.last?.isWhitespace == true }
+        if before.last?.isNewline == true { return true }
         guard before.last?.isWhitespace == true else { return false }
-        let trimmed = before.trimmingCharacters(in: .whitespaces)
+        var trimmed = before.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A sentence can end inside quotes or brackets: Hello!" <space>
+        while let last = trimmed.last, "\"'’”»)]}".contains(last) {
+            trimmed.removeLast()
+            trimmed = trimmed.trimmingCharacters(in: .whitespaces)
+        }
         return trimmed.isEmpty || trimmed.last.map { ".!?…".contains($0) } == true
     }
 

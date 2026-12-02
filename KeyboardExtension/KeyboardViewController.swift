@@ -279,8 +279,16 @@ final class KeyboardViewController: UIInputViewController {
 
     func synchronizeCapitalization() {
         guard activePage == .letters, shiftState != .capsLocked, !manualShift else { return }
-        let enabled = preferences.autoCapitalization && (textDocumentProxy.autocapitalizationType ?? .sentences) != .none
-        shiftState = KeyboardTyping.shouldCapitalize(textDocumentProxy.documentContextBeforeInput, enabled: enabled)
+        let mode: KeyboardCapitalizationMode
+        switch textDocumentProxy.autocapitalizationType ?? .sentences {
+        case .none: mode = .none
+        case .words: mode = .words
+        case .sentences: mode = .sentences
+        case .allCharacters: mode = .allCharacters
+        @unknown default: mode = .sentences
+        }
+        shiftState = KeyboardTyping.shouldCapitalize(textDocumentProxy.documentContextBeforeInput,
+                                                     enabled: preferences.autoCapitalization, mode: mode)
             ? .uppercase : .lowercase
         refreshLetterKeyCase()
     }
