@@ -22,6 +22,8 @@ final class SettingsViewModel: ObservableObject {
             guard !isRefreshing, selectedProvider != oldValue else { return }
             cancelTest()
             AppSettings.provider = selectedProvider
+            message = nil
+            isError = false
             apiKey = ""
             modelID = AppSettings.model(for: selectedProvider)
             refreshKeyStatus()
@@ -59,6 +61,17 @@ final class SettingsViewModel: ObservableObject {
     init(credentials: CredentialStore = KeychainCredentialStore(), service: TranslationServing = TranslationService()) {
         self.credentials = credentials
         coordinator = TranslationCoordinator(service: service)
+    }
+
+    func swapLanguages() {
+        let source = keyboardLanguage
+        let target = targetLanguage
+        isRefreshing = true
+        AppSettings.saveLanguages(keyboard: target, target: source)
+        keyboardLanguage = target
+        targetLanguage = source
+        isRefreshing = false
+        cancelTest()
     }
 
     func refresh() {

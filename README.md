@@ -1,95 +1,142 @@
-# Keyboard Live
+<h1 align="center">Keyboard Live</h1>
+<p align="center"><strong>Translate where the conversation happens.</strong></p>
+<p align="center">A native iOS keyboard with translation previews, undo, and your choice of AI provider.</p>
 
-[![CI](https://github.com/Zapotichnyi06/Keyboard-Live/actions/workflows/ci.yml/badge.svg)](https://github.com/Zapotichnyi06/Keyboard-Live/actions/workflows/ci.yml)
+<p align="center">
+  <a href="https://github.com/Zapotichnyi06/Keyboard-Live/actions/workflows/ci.yml"><img src="https://github.com/Zapotichnyi06/Keyboard-Live/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="#requirements"><img src="https://img.shields.io/badge/iOS-17%2B-111111?logo=apple&logoColor=white" alt="iOS 17 and later" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-111111" alt="Apache 2.0 license" /></a>
+</p>
 
-A native iOS keyboard for translating messages where you write them. Type normally, select a passage or place the cursor after a paragraph, and translate with your own AI provider account.
+<p align="center">
+  <a href="#overview">Overview</a> ·
+  <a href="#getting-started">Getting started</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#development">Development</a> ·
+  <a href="#privacy-and-limitations">Privacy</a>
+</p>
 
-## Features
+## Overview
 
-- English QWERTY, French AZERTY, Russian and Ukrainian layouts.
-- Translation of selected text or the visible paragraph before the cursor.
-- A preview with **Insert** and **Cancel**, enabled by default; optional direct replacement.
-- **Restore original** while the translated text, field and cursor remain unchanged.
-- Casual and formal communication styles.
-- Groq, OpenAI, Gemini and Claude integrations, with a separate model ID and Keychain credential for each provider.
-- Cancellation when typing, moving the cursor, changing settings or leaving the keyboard makes a result stale.
-- Automatic capitalization, double-space period, Shift/Caps Lock and hold-to-delete.
-- Long-press accent menus, including French `é è ê ë`, `à â æ`, `ô œ`, Russian `ё ъ` and Ukrainian `ґ`.
-- A monochrome settings app, localized in English, French, Russian and Ukrainian.
-- An optional sample translator in the app to check configuration before using the keyboard.
+Keyboard Live brings AI translation into apps that support third-party iOS keyboards. Write a message, select a passage or place the cursor after a paragraph, then review the translation before inserting it. Bring your own provider account and API key.
+
+The companion app uses a monochrome interface with three focused areas:
+
+| Screen | Purpose |
+| --- | --- |
+| **Translate** | Try a translation, switch or swap languages, choose a communication style, and inspect the result. |
+| **Keyboard** | Follow setup instructions and configure preview, automatic capitalization, and double-space period. |
+| **Settings** | Manage your provider, API key, model, and interface language. |
+
+### Highlights
+
+- **Translation in place** — selected text or the visible paragraph before the cursor.
+- **Review before inserting** — preview with Insert and Cancel, or optional direct replacement.
+- **Restore the original** — one-step undo while the translated text and cursor remain unchanged.
+- **Four AI providers** — separate credentials and model configuration for Groq, OpenAI, Gemini, and Claude.
+- **Two communication styles** — natural casual chat or respectful formal wording.
+- **Four languages** — English QWERTY, French AZERTY, Russian, and Ukrainian, with localized app text.
+- **Familiar typing controls** — Shift/Caps Lock, automatic capitals, double-space period, and hold-to-delete.
+- **Accent menus** — long-press options including `é è ê ë`, `à â æ`, `ô œ`, `ё ъ`, and `ґ`.
+- **Stale-result protection** — cancel or reject work after relevant text, cursor, field, settings, or keyboard-session changes.
 
 ## Requirements
 
-- iOS 17 or newer and Xcode 16 or newer.
-- A valid API key and a model available to your chosen provider account.
-- Full Access for network translation from the keyboard. Ordinary typing does not require it.
+| Requirement | Details |
+| --- | --- |
+| Device | iPhone or iPad running iOS 17 or later |
+| Development | Xcode 16 or later; Swift 5.9 or later for core tests |
+| Translation | Your API key and a model available to your provider account |
+| Keyboard networking | Allow Full Access in iOS Settings |
 
-## Run locally
+Ordinary typing works without Full Access. Some apps and secure fields do not allow third-party keyboards.
 
-1. Clone the repository and open `Keyboard - Live.xcodeproj`.
-2. Select the **Keyboard - Live** scheme and your iPhone or an installed iOS simulator.
-3. Set your own signing team and configure matching App Group and shared Keychain entitlements for both targets when running on a device.
-4. Build and launch the app. Choose the languages, style, provider and model; save your API key.
-5. In iOS Settings, go to **General → Keyboard → Keyboards → Add New Keyboard** and enable **Keyboard - Live**.
-6. Enable **Allow Full Access** for translation requests.
-7. In an app that allows third-party keyboards, switch to Keyboard Live using the globe button.
+## Getting started
 
-The settings shortcut opens this app's iOS Settings page; keyboard installation and Full Access still require the system Settings steps above.
+### Build the app
 
-Model defaults live in `Shared/AppConfiguration.swift`. Model access and availability depend on the provider account and can change. Enter a different model ID in the app if necessary; leaving the field empty restores that provider's configured default. A saved key means it is stored locally, not that the provider has accepted it. The sample translator makes an actual request only when you tap Translate; provider charges may apply.
+```sh
+git clone https://github.com/Zapotichnyi06/Keyboard-Live.git
+cd Keyboard-Live
+open 'Keyboard - Live.xcodeproj'
+```
 
-## How translation works
+1. Select the **Keyboard - Live** scheme and your iPhone or an installed iOS simulator.
+2. For device installation, select your signing team for both targets.
+3. Configure the matching App Group and shared Keychain capabilities. If you change identifiers, update both entitlement files and `Shared/AppConfiguration.swift` together.
+4. Build and launch the app.
 
-1. Capture the host field's identifier, visible text on both sides of the cursor and any selection.
-2. Send the selection, or the visible current paragraph, to the selected provider. Instructions and user content are separate API fields/messages.
-3. Require a completed response. Partial output, blocked output and failures leave the original text untouched.
-4. Verify the field and context again before showing or inserting the result.
-5. Keep one in-memory undo record only while the post-translation context is still unchanged.
+### Connect a provider
 
-There are no automatic network retries or provider fallbacks. An explicit new tap starts a new request. Cancellation suppresses late results; it cannot guarantee that a provider stops processing or charging for a request it already received.
+1. Open the app's **Settings** tab and choose a provider.
+2. Enter and save your API key. The key stays in the shared iOS Keychain.
+3. If needed, enter a model ID under **Advanced**. An empty field uses that provider's configured default.
+4. Open **Translate**, choose the languages and style, enter sample text, and tap Translate.
+
+A saved-key status confirms local storage; it does not verify provider access. Translation requests may incur provider charges. Model availability depends on your account and can change; defaults are defined in `Shared/AppConfiguration.swift`.
+
+### Enable the keyboard
+
+1. Go to **iOS Settings → General → Keyboard → Keyboards → Add New Keyboard**.
+2. Add **Keyboard - Live** and enable **Allow Full Access** for AI translation.
+3. Open an app that supports custom keyboards and switch to Keyboard Live with the globe button.
+4. Write or select text, tap Translate, and review the preview before inserting it.
+
+The app's Settings shortcut opens its system Settings page. Keyboard installation and Full Access still require the system steps above.
+
+## Providers
+
+| Provider | API integration | Configuration |
+| --- | --- | --- |
+| Groq | Chat Completions | API key + model ID |
+| OpenAI | Responses, with `store: false` | API key + model ID |
+| Gemini | Generate Content | API key + model ID |
+| Claude | Messages | API key + model ID |
+
+Instructions and source text are sent in separate API fields or messages. Adapters accept completed text responses and reject incomplete output. Provider errors are mapped to localized messages rather than displayed as raw response bodies.
 
 ## Architecture
 
-| Component | Responsibility |
-| --- | --- |
-| `KeyboardExtension/KeyboardViewController.swift` | Input actions, host context, preview/apply/undo and keyboard lifecycle |
-| `KeyboardExtension/KeyboardView.swift` | UIKit key construction, layout, styling and accent menus |
-| `KeyboardExtension/ProxyDocument.swift` | Adapts the iOS text proxy to the tested document-editing interface |
-| `KeyboardExtension/TranslationPreviewView.swift` | Read-only original/result preview and insert/cancel actions |
-| `LiveTranslateKeyboardApp/ContentView.swift` | SwiftUI settings and setup presentation |
-| `LiveTranslateKeyboardApp/SettingsViewModel.swift` | Settings synchronization, credential actions and sample translation state |
-| `Shared/TranslationCoordinator.swift` | Request ownership, cancellation and suppression of stale completions |
-| `Shared/TranslationService.swift` | Input validation, reusable ephemeral HTTP transport and typed errors |
-| `Shared/*TranslationAdapter.swift` | Provider-specific request encoding and completed-response decoding |
-| `Shared/DocumentEditing.swift` | Context matching, undo eligibility and typing rules |
-| `Shared/SettingsStore.swift` | Testable App Group preferences and migration-compatible language pairs |
-| `Shared/SharedKeychain.swift`, `Shared/CredentialStore.swift` | Shared credentials and non-destructive key updates |
-| `Shared/TranslationModels.swift`, `Shared/KeyboardLayout.swift` | Languages, providers, styles, layouts and alternate characters |
-| `Shared/AppCopy.swift`, `Shared/FeatureCopy.swift` | Localized interface text |
+The project contains a SwiftUI companion app, a UIKit keyboard extension, and a shared core. Both Xcode targets compile the same shared source. A dependency-free Swift package tests that core directly.
 
-Both Xcode targets compile the same shared source files. A dependency-free Swift package compiles that same core for automated tests; it is not a second implementation.
+```mermaid
+flowchart TD
+    App["Companion app · SwiftUI"] --> Preferences["Shared settings and Keychain"]
+    Keyboard["Keyboard extension · UIKit"] --> Preferences
+    Keyboard --> Editor["Document context, edit and undo guards"]
+    App --> Coordinator["Translation coordinator"]
+    Keyboard --> Coordinator
+    Coordinator --> Service["Validation and HTTP transport"]
+    Service --> Adapters["Groq · OpenAI · Gemini · Claude"]
+```
 
-## Privacy and platform limits
+| Layer | Main files | Responsibility |
+| --- | --- | --- |
+| App UI | `LiveTranslateKeyboardApp/ContentView.swift` | Translation, keyboard setup, and connection settings |
+| App state | `LiveTranslateKeyboardApp/SettingsViewModel.swift` | Preferences, credential actions, and sample-request state |
+| Keyboard | `KeyboardExtension/KeyboardViewController.swift`, `KeyboardView.swift` | Input actions, lifecycle, key layout, and styling |
+| Host document | `KeyboardExtension/ProxyDocument.swift`, `Shared/DocumentEditing.swift` | Context matching, actual edit sequence, and undo eligibility |
+| Preview | `KeyboardExtension/TranslationPreviewView.swift` | Original/result presentation and insert/cancel actions |
+| Request lifecycle | `Shared/TranslationCoordinator.swift` | Cancellation and suppression of stale completions |
+| Networking | `Shared/TranslationService.swift`, `*TranslationAdapter.swift` | Reusable ephemeral transport, typed errors, and provider formats |
+| Persistence | `Shared/SettingsStore.swift`, `SharedKeychain.swift`, `CredentialStore.swift` | Shared preferences, legacy compatibility, and update-first key storage |
+| Language and copy | `Shared/TranslationModels.swift`, `KeyboardLayout.swift`, `*Copy.swift` | Languages, styles, layouts, and localized text |
 
-- Translation text is sent directly to the selected provider only after a translation action. Each provider's account settings and data policies apply.
-- API keys stay in the shared iOS Keychain. Updating a key uses an update-first operation rather than deleting the old item before attempting to save the new one.
-- The app does not create translation history, text logs or automatic clipboard copies. Preview, undo and sample results are held in memory.
-- iOS and the host app control the available document context. A long paragraph may be truncated before this keyboard receives it; the keyboard does not try to read around that restriction. Use a selection or review the preview for precise scope.
-- Restore original is deliberately unavailable when iOS cannot expose the whole inserted result, or after the field, cursor or surrounding text changes. A new keyboard session clears it.
-- Secure fields and apps that disallow third-party keyboards use the system keyboard. Layout and behavior still require verification on real devices and host apps.
-- Messages are limited to 4,000 characters per request. A model may reach its output limit sooner; incomplete output is rejected.
+### Editing contract
 
-## Verification
+Each translation captures the host field's identifier, visible surrounding context, and selection. Before inserting a result, the editor checks that the snapshot still matches. An undo record is kept in memory only while the post-translation context is unchanged and the complete inserted result remains visible to iOS's text proxy.
 
-GitHub Actions runs the shared-core tests and an unsigned simulator build on every push to `main` and each pull request. CI uses local fixtures and requires no API keys or signing credentials.
+Requests are not automatically retried or sent to another provider. Cancellation suppresses late results; it cannot guarantee that a provider stops processing or charging for a request it has already received.
 
-Run core tests without API keys or network access:
+## Development
+
+Run core tests without real API credentials or network requests:
 
 ```sh
 swift test
 ```
 
-Build both iOS targets for a simulator:
+Build both iOS targets without signing:
 
 ```sh
 xcodebuild -project 'Keyboard - Live.xcodeproj' \
@@ -98,18 +145,35 @@ xcodebuild -project 'Keyboard - Live.xcodeproj' \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
-Tests cover document/selection guards, undo invalidation, typing rules, settings fallback and language-pair migration, Keychain write failures, all four provider formats, incomplete and malformed responses, HTTP errors and late/cancelled requests. They use local fixtures and test doubles, not real provider credentials.
+[GitHub Actions](https://github.com/Zapotichnyi06/Keyboard-Live/actions/workflows/ci.yml) runs the tests and an unsigned simulator build for pushes to `main` and pull requests.
 
-Before distributing a release, also exercise the app and installed keyboard on a device: setup and shared credentials, Full Access, selection and long paragraphs, typing during translation, field/cursor changes, preview/undo, accent menus, hold-delete while dismissing, and light/dark appearance. A successful build alone does not establish those runtime behaviors or translation quality.
+Tests exercise document and selection guards, actual edit/restore sequences with Unicode text, typing rules, settings migration, Keychain write failures, all four provider formats, HTTP failures, and cancellation races. They use local fixtures and test doubles.
 
-## API references
+Device checks remain necessary for host-app behavior, shared credentials, Full Access, long-press menus, layout, and accessibility. A successful build or fixture test does not establish live translation quality.
 
-- [Apple: UITextDocumentProxy](https://developer.apple.com/documentation/uikit/uitextdocumentproxy)
-- [Groq: OpenAI compatibility](https://console.groq.com/docs/openai)
-- [OpenAI: Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create)
-- [Gemini: Generate content](https://ai.google.dev/api/generate-content)
-- [Claude: Messages API](https://platform.claude.com/docs/en/api/messages/create)
+## Privacy and limitations
+
+- Text is sent directly to your selected provider only after a translation action. That provider's data policies and account settings apply.
+- API keys are stored in the shared iOS Keychain. Updating a key does not delete the old item before attempting to save the replacement.
+- The app creates no translation history, text logs, or automatic clipboard copies. Preview, undo, and sample results are held in memory.
+- iOS controls the document context exposed to the keyboard. Long text may be truncated before the keyboard receives it. Select a passage and review the preview when precise scope matters.
+- Translation is limited to 4,000 characters per request. Models can reach their output limits sooner; incomplete output is rejected.
+- Restore original is unavailable after relevant text or cursor changes, in a new keyboard session, or when iOS cannot expose the whole inserted result.
+
+## Contributing
+
+Use the [bug report](https://github.com/Zapotichnyi06/Keyboard-Live/issues/new?template=bug_report.yml) or [feature request](https://github.com/Zapotichnyi06/Keyboard-Live/issues/new?template=feature_request.yml) templates. For bugs, include reproduction steps, device/iOS version, host app, and relevant language/provider settings. Use sample text and omit credentials and private conversations.
+
+Pull requests should describe the resulting behavior and the checks actually run. Include relevant core tests for changes to editing, cancellation, provider parsing, or persistence.
 
 ## License
 
-No open-source license has been selected for this repository.
+Copyright 2026 Roman Zapotichnyi. Licensed under the [Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE) for attribution.
+
+## References
+
+[Apple text document proxy](https://developer.apple.com/documentation/uikit/uitextdocumentproxy) ·
+[Groq API](https://console.groq.com/docs/openai) ·
+[OpenAI Responses](https://developers.openai.com/api/reference/resources/responses/methods/create) ·
+[Gemini Generate Content](https://ai.google.dev/api/generate-content) ·
+[Claude Messages](https://platform.claude.com/docs/en/api/messages/create)

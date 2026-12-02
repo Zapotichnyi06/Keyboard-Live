@@ -94,6 +94,7 @@ final class SettingsAndCredentialTests: XCTestCase {
     func testAllFeatureStringsExistInAllLanguages() {
         for language in SupportedLanguage.allCases {
             for key in FeatureKey.allCases { XCTAssertFalse(AppCopy(language: language).feature(key).isEmpty) }
+            for key in InterfaceKey.allCases { XCTAssertFalse(AppCopy(language: language).ui(key).isEmpty) }
         }
     }
 

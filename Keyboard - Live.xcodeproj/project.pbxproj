@@ -51,6 +51,8 @@
 		BK115 /* TranslationPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F115 /* TranslationPreviewView.swift */; };
 		BA099 /* TranslationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F010 /* TranslationService.swift */; };
 		BK199 /* ProxyDocument.swift in Sources */ = {isa = PBXBuildFile; fileRef = F199 /* ProxyDocument.swift */; };
+        BA200 /* InterfaceCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = F200 /* InterfaceCopy.swift */; };
+        BK200 /* InterfaceCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = F200 /* InterfaceCopy.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -109,6 +111,7 @@
 		F114 /* KeyboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardView.swift; sourceTree = "<group>"; };
 		F115 /* TranslationPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranslationPreviewView.swift; sourceTree = "<group>"; };
 		F199 /* ProxyDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProxyDocument.swift; sourceTree = "<group>"; };
+        F200 /* InterfaceCopy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InterfaceCopy.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -170,6 +173,7 @@
 		G004 /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				F200 /* InterfaceCopy.swift */,
 				F100 /* AppCopy.swift */,
 				F101 /* ClaudeTranslationAdapter.swift */,
 				F102 /* CredentialStore.swift */,
@@ -306,6 +310,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				BA200 /* InterfaceCopy.swift in Sources */,
 				BA100 /* AppCopy.swift in Sources */,
 				BA101 /* ClaudeTranslationAdapter.swift in Sources */,
 				BA102 /* CredentialStore.swift in Sources */,
@@ -333,6 +338,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				BK200 /* InterfaceCopy.swift in Sources */,
 				BK199 /* ProxyDocument.swift in Sources */,
 				BK100 /* AppCopy.swift in Sources */,
 				BK101 /* ClaudeTranslationAdapter.swift in Sources */,
@@ -410,7 +416,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = LiveTranslateKeyboardApp/LiveTranslateKeyboardApp.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = SB5S7JW62D;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = LiveTranslateKeyboardApp/Info.plist;
@@ -435,7 +441,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = LiveTranslateKeyboardApp/LiveTranslateKeyboardApp.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = SB5S7JW62D;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = LiveTranslateKeyboardApp/Info.plist;
@@ -461,7 +467,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = KeyboardExtension/KeyboardExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = SB5S7JW62D;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = KeyboardExtension/Info.plist;
@@ -488,7 +494,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = KeyboardExtension/KeyboardExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = SB5S7JW62D;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = KeyboardExtension/Info.plist;
